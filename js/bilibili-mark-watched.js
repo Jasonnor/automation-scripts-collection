@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Bilibili Mark Watched
 // @namespace    BiliSearchViewed
-// @version      2026.11.22.1
-// @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, any post scrolled past is marked read, and a button hides watched and read posts and keeps loading until unread ones fill the screen.
+// @version      2026.11.22.2
+// @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, any post scrolled past is marked read, and a button hides watched and read posts. Once the unread ones run out, a bar at the end of the list loads one older page per click.
 // @note         Forked from https://greasyfork.org/en/scripts/374894.
 // @author       Jasonnor, Truazusa
 // @match        https://search.bilibili.com/*
@@ -37,8 +37,8 @@ let staticStyle = `
 .btnView:hover{opacity:1;background:var(--Ga10,#18191c);color:var(--Wh0,#fff)!important;}
 .btnIsView{--bili-viewed-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.8 5.1 4 7.3 8.2 2.8' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");opacity:1!important;top:6px;left:6px;width:16px!important;height:16px!important;padding:0!important;border:none!important;border-radius:50%!important;box-shadow:none!important;font-size:0!important;line-height:0!important;color:transparent!important;background-color:rgba(0,0,0,.55)!important;background-image:var(--bili-viewed-check)!important;background-repeat:no-repeat!important;background-position:center!important;background-size:10px 10px!important;}
 .btnIsView:hover{background-color:rgba(0,0,0,.8)!important;background-image:var(--bili-viewed-check)!important;color:transparent!important;}
-.btnSetAllViewed,.btnRefresh,.btnUnwatchedOnly{display:inline-block;background:var(--Wh0,#fff);font-size:14px;border:1px solid var(--Ga5,#9499a0);border-radius:5px;color:var(--Ga10,#18191c)!important;padding:3px 5px;cursor:pointer;word-break:keep-all;}
-.btnSetAllViewed:hover,.btnRefresh:hover,.btnUnwatchedOnly:hover,.btnUnwatchedOnly.is-on{background:var(--Ga10,#18191c);color:var(--Wh0,#fff)!important;}`;
+.btnSetAllViewed,.btnRefresh,.btnUnwatchedOnly,.btnDynLoadMore{display:inline-block;background:var(--Wh0,#fff);font-size:14px;border:1px solid var(--Ga5,#9499a0);border-radius:5px;color:var(--Ga10,#18191c)!important;padding:3px 5px;cursor:pointer;word-break:keep-all;}
+.btnSetAllViewed:hover,.btnRefresh:hover,.btnUnwatchedOnly:hover,.btnUnwatchedOnly.is-on,.btnDynLoadMore:hover{background:var(--Ga10,#18191c);color:var(--Wh0,#fff)!important;}`;
 
 var searchStyle = `
 /*Search results*/
@@ -83,6 +83,8 @@ const spaceStyle = `
 .bili-dyn-list-tabs .btnUnwatchedOnly{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;line-height:22px;}
 .bili-unwatched-only .bili-dyn-list__item:has(.btnIsView),.bili-unwatched-only .bili-dyn-read:not(.bili-dyn-read-new){display:none!important;}
 .bili-dyn-read .bili-dyn-time::after{content:" · 已读";}
+.bili-dyn-caught-up{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;padding:16px;border:1px dashed var(--Ga5,#9499a0);border-radius:6px;background:var(--Wh0,#fff);color:var(--Ga10,#18191c);font-size:14px;}
+.btnDynLoadMore.is-busy{opacity:.5;cursor:default;pointer-events:none;}
 /*Uploads, list layout*/
 #submit-video-list .list-list .btnView{top:20px;left:0;}
 /*Collections, list layout*/
@@ -433,7 +435,7 @@ var curPageScrollTop = 0; // Current page scroll offset.
 var prePageScrollTop = 0; // Previous page scroll offset.
 var setPageScrollMethod = function(){
   $(window).scroll(function(){
-    if(dynFillKicking){
+    if(dynLoadKicking){
       return;
     }
     var curPageScrollTop = $(document).scrollTop();
@@ -1384,16 +1386,19 @@ const setWatchlaterPage = function(){
 }
 
 // Bilibili fetches the next dynamics page when a scroll event lands at the bottom.
-// Hiding watched posts shrinks the page, so the event is sent and the scroll position is put back in the same turn.
+// While read posts are hidden, the script fetches only when the caught-up bar's button is clicked, one page per click, so every request follows a click.
+// Hiding read posts shrinks the page, so the click sends the event and puts the scroll position back in the same turn.
 var DYN_UNWATCHED_KEY = "BiliDynVideoUnwatchedOnly";
-var DYN_UNWATCHED_FILL_CAP = 10;
+var DYN_LIST_WAIT_CAP = 10;
+var DYN_LOAD_TIMEOUT = 8000;
 var dynUnwatchedOnly = GM_getValue(DYN_UNWATCHED_KEY, false) === true;
-var dynFillLoads = 0;
-var dynFillSeen = -1;
-var dynFillRequested = false;
-var dynFillWaiting = false;
-var dynFillKicking = false;
-var dynFillTimer = null;
+var dynListWaits = 0;
+var dynListWaitTimer = null;
+var dynLoadKicking = false;
+var dynLoadFrom = -1; // Item count when the button was clicked; -1 when no click is waiting for its page.
+var dynLoadTimer = null;
+var dynLoadNote = "";
+var dynSeenCount = -1;
 var dynListObserver = null;
 var dynObservedList = null;
 var dynObserveTimer = null;
@@ -1410,15 +1415,6 @@ var dynFeedEnded = function(){
 var dynFeedLoading = function(){
   var loading = $(".bili-dyn-list-loading");
   return loading.length > 0 && loading.css("display") !== "none";
-}
-
-// Hidden items have an offsetHeight of 0.
-var dynVisibleHeight = function(){
-  var height = 0;
-  $(".bili-dyn-list__item").each(function(){
-    height += this.offsetHeight;
-  });
-  return height;
 }
 
 // A post counts as read once its bottom edge scrolls above the viewport.
@@ -1470,7 +1466,7 @@ var markDynReadPast = function(){
 }
 
 var scheduleDynReadMark = function(){
-  if(dynFillKicking || dynReadScheduled){
+  if(dynLoadKicking || dynReadScheduled){
     return;
   }
   dynReadScheduled = true;
@@ -1488,20 +1484,25 @@ var clearDynRead = function(){
   }
 }
 
-var clearDynFillTimer = function(){
-  if(dynFillTimer){
-    clearTimeout(dynFillTimer);
-    dynFillTimer = null;
-  }
+var resetDynLoad = function(){
+  clearTimeout(dynListWaitTimer);
+  dynListWaitTimer = null;
+  dynListWaits = 0;
+  clearTimeout(dynLoadTimer);
+  dynLoadTimer = null;
+  dynLoadFrom = -1;
+  dynLoadNote = "";
+  dynSeenCount = -1;
 }
 
-var armDynFillRetry = function(){
-  if(dynFillTimer){
+// Before the first page arrives the list may not exist yet, so the filter is applied again later. This sends no request.
+var waitDynList = function(){
+  if(dynListWaitTimer || dynListWaits >= DYN_LIST_WAIT_CAP){
     return;
   }
-  dynFillTimer = setTimeout(function(){
-    dynFillTimer = null;
-    dynFillWaiting = false;
+  dynListWaits++;
+  dynListWaitTimer = setTimeout(function(){
+    dynListWaitTimer = null;
     if(dynUnwatchedOnly && isDynFeed() && setMethod){
       setMethod();
     }
@@ -1511,11 +1512,62 @@ var armDynFillRetry = function(){
 var requestDynLoad = function(){
   var scroller = document.scrollingElement || document.documentElement;
   var previous = scroller.scrollTop;
-  dynFillKicking = true;
+  dynLoadKicking = true;
   scroller.scrollTop = scroller.scrollHeight;
   window.dispatchEvent(new Event("scroll"));
   scroller.scrollTop = previous;
-  dynFillKicking = false;
+  dynLoadKicking = false;
+}
+
+var loadDynPage = function(){
+  if(dynLoadFrom >= 0 || dynFeedLoading()){
+    return;
+  }
+  dynLoadFrom = $(".bili-dyn-list__item").length;
+  dynLoadNote = "";
+  requestDynLoad();
+  dynLoadTimer = setTimeout(function(){
+    dynLoadTimer = null;
+    dynLoadFrom = -1;
+    dynLoadNote = "没有加载到更早的动态，可以再试一次";
+    if(setMethod){
+      setMethod();
+    }
+  }, DYN_LOAD_TIMEOUT);
+  renderDynCaughtUp(true);
+}
+
+// Hidden items have an offsetHeight of 0.
+var dynPageNote = function(from){
+  var added = $(".bili-dyn-list__item").slice(from);
+  var shown = added.filter(function(){
+    return this.offsetHeight > 0;
+  }).length;
+  return shown === 0 ? "刚加载的 " + added.length + " 条都已读" : "";
+}
+
+var renderDynCaughtUp = function(visible){
+  var bar = $(".bili-dyn-caught-up");
+  if(!visible){
+    bar.remove();
+    return;
+  }
+  var items = $(".bili-dyn-list__items").first();
+  if(bar.length === 0){
+    bar = $("<div class='bili-dyn-caught-up'><span class='bili-dyn-caught-up__text'></span><a class='btnDynLoadMore' title='加载一页更早的动态，已读的继续隐藏。'></a></div>");
+    bar.find(".btnDynLoadMore").on("click", function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      loadDynPage();
+      return false;
+    });
+  }
+  if(!bar.prev().is(items)){
+    items.after(bar);
+  }
+  bar.find(".bili-dyn-caught-up__text").text("新动态已看完" + (dynLoadNote ? " · " + dynLoadNote : ""));
+  var busy = dynLoadFrom >= 0;
+  bar.find(".btnDynLoadMore").toggleClass("is-busy", busy).text(busy ? "加载中…" : "加载更早的动态");
 }
 
 var observeDynList = function(){
@@ -1558,7 +1610,8 @@ var syncDynVideoUnwatched = function(){
   if(!isDynFeed() || tabs.length === 0){
     btn.remove();
     $(".bili-dyn-list").removeClass("bili-unwatched-only");
-    clearDynFillTimer();
+    renderDynCaughtUp(false);
+    resetDynLoad();
     observeDynList();
     return;
   }
@@ -1568,11 +1621,7 @@ var syncDynVideoUnwatched = function(){
       e.preventDefault();
       e.stopPropagation();
       dynUnwatchedOnly = !dynUnwatchedOnly;
-      dynFillLoads = 0;
-      dynFillRequested = false;
-      dynFillWaiting = false;
-      dynFillSeen = -1;
-      clearDynFillTimer();
+      resetDynLoad();
       GM_setValue(DYN_UNWATCHED_KEY, dynUnwatchedOnly);
       if(setMethod){
         setMethod();
@@ -1587,59 +1636,35 @@ var syncDynVideoUnwatched = function(){
     btn.attr("title", "当前隐藏已看和已读的动态，点击恢复全部动态。");
   }else{
     btn.text("只看未读");
-    btn.attr("title", "隐藏已看和已读的动态，并继续加载，直到画面里有未读的。最多自动加载十次。滑过的动态会标为已读。");
+    btn.attr("title", "隐藏已看和已读的动态。未读的看完后，列表底部的按钮每点一次加载一页更早的动态。滑过的动态会标为已读。");
   }
   observeDynList();
   if(!dynUnwatchedOnly){
     $(".bili-dyn-list").removeClass("bili-unwatched-only");
-    clearDynFillTimer();
-    dynFillLoads = 0;
-    dynFillRequested = false;
-    dynFillWaiting = false;
+    renderDynCaughtUp(false);
+    resetDynLoad();
     return;
   }
   $(".bili-dyn-list").first().addClass("bili-unwatched-only");
   var count = $(".bili-dyn-list__item").length;
-  if(count !== dynFillSeen){
-    var fromUs = dynFillRequested;
-    dynFillRequested = false;
-    dynFillWaiting = false;
-    if(dynFillSeen >= 0 && count > dynFillSeen && !fromUs){
-      dynFillLoads = 0;
+  if(count !== dynSeenCount){
+    if(dynLoadFrom >= 0 && count > dynLoadFrom){
+      dynLoadNote = dynPageNote(dynLoadFrom);
+      clearTimeout(dynLoadTimer);
+      dynLoadTimer = null;
+      dynLoadFrom = -1;
+    }else if(dynLoadFrom < 0){
+      dynLoadNote = "";
     }
-    dynFillSeen = count;
-  }
-  if(dynVisibleHeight() >= window.innerHeight){
-    dynFillLoads = 0;
-    dynFillWaiting = false;
-    clearDynFillTimer();
-    return;
-  }
-  if(dynFeedEnded()){
-    clearDynFillTimer();
-    return;
+    dynSeenCount = count;
   }
   if(count === 0){
-    if(dynFillLoads < DYN_UNWATCHED_FILL_CAP){
-      dynFillLoads++;
-      armDynFillRetry();
-    }
+    renderDynCaughtUp(false);
+    waitDynList();
     return;
   }
-  if(dynFeedLoading() || dynFillWaiting){
-    if(dynFillLoads < DYN_UNWATCHED_FILL_CAP){
-      armDynFillRetry();
-    }
-    return;
-  }
-  if(dynFillLoads >= DYN_UNWATCHED_FILL_CAP){
-    return;
-  }
-  dynFillLoads++;
-  dynFillRequested = true;
-  dynFillWaiting = true;
-  requestDynLoad();
-  armDynFillRetry();
+  dynListWaits = 0;
+  renderDynCaughtUp(!dynFeedEnded());
 }
 
 const setSpacePage = function(){
