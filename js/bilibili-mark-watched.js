@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Bilibili Mark Watched
 // @namespace    BiliSearchViewed
-// @version      2026.10.12.1
-// @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, a video post scrolled past is marked read, and a button hides watched and read posts and keeps loading until unread ones fill the screen.
+// @version      2026.11.22.1
+// @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, any post scrolled past is marked read, and a button hides watched and read posts and keeps loading until unread ones fill the screen.
 // @note         Forked from https://greasyfork.org/en/scripts/374894.
 // @author       Jasonnor, Truazusa
 // @match        https://search.bilibili.com/*
@@ -1421,20 +1421,33 @@ var dynVisibleHeight = function(){
   return height;
 }
 
-// A video post counts as read once its bottom edge scrolls above the viewport.
+// A post counts as read once its bottom edge scrolls above the viewport.
 // Posts read on this page stay expanded until the next load or tab switch, so the content does not jump while scrolling.
 var dynReadThisPage = new Set();
 var dynReadScheduled = false;
 
-var getDynVideoId = function(item){
+// A video post is keyed by its BV id, so it shares one read mark wherever that video is posted.
+// A repost is keyed by the post it reposts, so the original and every repost of it share one read mark.
+// Other posts carry no id in the DOM. The id comes from the data prop of the .bili-dyn-item Vue 2 component.
+var getDynReadId = function(item){
   var href = $(item).find("a.bili-dyn-card-video").first().attr("href") || "";
   var match = href.match(/\/video\/(?:BV|bv)([0-9A-Za-z]{10})/);
-  return match ? match[1] : null;
+  if(match){
+    return match[1];
+  }
+  var card = item.querySelector(".bili-dyn-item");
+  var data = card && card.__vue__ && card.__vue__.$props && card.__vue__.$props.data;
+  if(!data){
+    return null;
+  }
+  // A deleted original has id_str "0" or none.
+  var id = data.orig && data.orig.id_str && data.orig.id_str !== "0" ? data.orig.id_str : data.id_str;
+  return id ? "dyn" + id : null;
 }
 
 var tagDynRead = function(){
   $(".bili-dyn-list__item").each(function(){
-    var id = getDynVideoId(this);
+    var id = getDynReadId(this);
     var read = id !== null && getBvIsRead(id);
     this.classList.toggle("bili-dyn-read", read);
     this.classList.toggle("bili-dyn-read-new", read && dynReadThisPage.has(id));
@@ -1447,7 +1460,7 @@ var markDynReadPast = function(){
     if(this.classList.contains("bili-dyn-read") || this.offsetHeight === 0 || this.getBoundingClientRect().bottom > 0){
       return;
     }
-    var id = getDynVideoId(this);
+    var id = getDynReadId(this);
     if(!id || !saveGMReadList(id)){
       return;
     }
@@ -1574,7 +1587,7 @@ var syncDynVideoUnwatched = function(){
     btn.attr("title", "当前隐藏已看和已读的动态，点击恢复全部动态。");
   }else{
     btn.text("只看未读");
-    btn.attr("title", "隐藏已看和已读的动态，并继续加载，直到画面里有未读的。最多自动加载十次。滑过的视频动态会标为已读。");
+    btn.attr("title", "隐藏已看和已读的动态，并继续加载，直到画面里有未读的。最多自动加载十次。滑过的动态会标为已读。");
   }
   observeDynList();
   if(!dynUnwatchedOnly){
@@ -2069,7 +2082,10 @@ var getGroupId = function(bvid) {
     return null;
   }
 
-  if (bvid.startsWith("ep")) {
+  if (bvid.startsWith("dyn")) {
+    // Dynamics post, read status only: dyn plus its last digit.
+    return "dyn" + bvid.slice(-1);
+  } else if (bvid.startsWith("ep")) {
     // Bangumi episode: ep plus its last digit.
     return "ep" + bvid.slice(-1);
   } else if (bvid.startsWith("ss")) {
