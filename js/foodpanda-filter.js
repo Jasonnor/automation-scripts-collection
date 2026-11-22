@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Foodpanda Filter
 // @namespace    http://tampermonkey.net/
-// @version      2026.11.22.1
-// @description  On foodpanda Taiwan, a floating panel hides vendors with fewer reviews than a minimum, vendors in excluded food types, and vendors without a matching discount keyword, and sorts vendors by rating. On shop pages it labels each product with its price per g, per ml or per piece, and sorts products cheapest first.
+// @version      2026.11.22.2
+// @description  On foodpanda Taiwan, a floating panel hides vendors with fewer reviews than a minimum, vendors in excluded food types, and vendors without a matching discount keyword, and repeated tiles of the same vendor, and sorts vendors by rating. On shop pages it labels each product with its price per g, per ml or per piece, and sorts products cheapest first.
 // @author       Jasonnor
 // @match        https://www.foodpanda.com.tw/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=foodpanda.com.tw
@@ -197,7 +197,17 @@
     clearInterval(intervalId);
     document.querySelectorAll('[data-fp-filter-v2]').forEach((el) => el.removeAttribute('data-fp-filter-v2'));
     intervalId = window.setInterval(function () {
+      // foodpanda's infinite scroll can append the same result page twice and renders both copies.
+      const seenHrefs = new Set();
       document.querySelectorAll('.vendor-list-revamp>li, .vendor-list>li').forEach(function (vendor) {
+        const href = vendor.querySelector('a')?.getAttribute('href');
+        if (href) {
+          if (seenHrefs.has(href)) {
+            vendor.remove();
+            return;
+          }
+          seenHrefs.add(href);
+        }
         if (vendor.hasAttribute('data-fp-filter-v2')) return;
 
         // The fallback containers also hold the star rating and an sr-only label, so only the parenthesized count is read.
