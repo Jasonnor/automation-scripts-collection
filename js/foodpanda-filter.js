@@ -1,12 +1,14 @@
 // ==UserScript==
 // @name         Foodpanda Filter
 // @namespace    http://tampermonkey.net/
-// @version      1.1.1
-// @description  Filter vendors by rating and keywords, display unit price for products, and sort by unit price.
+// @version      2026.11.22.1
+// @description  On foodpanda Taiwan, a floating panel hides vendors with fewer reviews than a minimum, vendors in excluded food types, and vendors without a matching discount keyword, and sorts vendors by rating. On shop pages it labels each product with its price per g, per ml or per piece, and sorts products cheapest first.
 // @author       Jasonnor
-// @match        *://www.foodpanda.com.tw/*
+// @match        https://www.foodpanda.com.tw/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=foodpanda.com.tw
 // @grant        none
+// @run-at       document-idle
+// @noframes
 // ==/UserScript==
 
 (function () {
@@ -191,21 +193,29 @@
     const scriptTypeInputValue = document.getElementById('script-type-input').value;
     const scriptRatingCountInputValue = parseInt(document.getElementById('script-rating-count-input').value);
     const filteredFoodTypes = scriptTypeInputValue.split(',').map(s => s.trim()).filter(s => s);
+    const keepKeywords = scriptInputValue.split(',').map(s => s.trim()).filter(s => s);
+    clearInterval(intervalId);
+    document.querySelectorAll('[data-fp-filter-v2]').forEach((el) => el.removeAttribute('data-fp-filter-v2'));
     intervalId = window.setInterval(function () {
       document.querySelectorAll('.vendor-list-revamp>li, .vendor-list>li').forEach(function (vendor) {
         if (vendor.hasAttribute('data-fp-filter-v2')) return;
 
+        // The fallback containers also hold the star rating and an sr-only label, so only the parenthesized count is read.
         const ratingCountEl = vendor.querySelector('.bds-c-rating__label-secondary, [data-testid="review-and-rating"], .bds-c-rating');
-        if (ratingCountEl) {
-          const ratingCountText = ratingCountEl.textContent.replace(/[-+()\s]/g, '').toLowerCase();
-          const match = ratingCountText.match(/\d+/);
-          if (match) {
-            let ratingCount = parseInt(match[0]);
-            if (ratingCountText.includes('k')) ratingCount *= 1000;
-            if (ratingCount < scriptRatingCountInputValue) {
-              vendor.remove();
-              return;
-            }
+        const countMatch = ratingCountEl?.textContent.replace(/,/g, '').match(/\(\s*(\d+(?:\.\d+)?)\s*(k)?\s*\+?\s*\)/i);
+        if (countMatch) {
+          const ratingCount = parseFloat(countMatch[1]) * (countMatch[2] ? 1000 : 1);
+          if (ratingCount < scriptRatingCountInputValue) {
+            vendor.remove();
+            return;
+          }
+        }
+
+        if (keepKeywords.length > 0) {
+          const tagText = Array.from(vendor.querySelectorAll('.bds-c-tag__label, .bds-c-vendor-tile__info-row-text')).map((el) => el.textContent).join(' ');
+          if (!keepKeywords.some((keyword) => tagText.includes(keyword))) {
+            vendor.remove();
+            return;
           }
         }
 
