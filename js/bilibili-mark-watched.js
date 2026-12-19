@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Bilibili Mark Watched
 // @namespace    BiliSearchViewed
-// @version      2026.11.22.2
-// @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, any post scrolled past is marked read, and a button hides watched and read posts. Once the unread ones run out, a bar at the end of the list loads one older page per click.
+// @version      2026.12.19.1
+// @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, any post scrolled past is marked read, and a button hides watched and read posts. Once the unread ones run out, a bar at the end of the list loads one older page per click. A block word list collapses feed posts whose author, title or text contains one of the words.
 // @note         Forked from https://greasyfork.org/en/scripts/374894.
 // @author       Jasonnor, Truazusa
 // @match        https://search.bilibili.com/*
@@ -37,8 +37,8 @@ let staticStyle = `
 .btnView:hover{opacity:1;background:var(--Ga10,#18191c);color:var(--Wh0,#fff)!important;}
 .btnIsView{--bili-viewed-check:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1.8 5.1 4 7.3 8.2 2.8' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");opacity:1!important;top:6px;left:6px;width:16px!important;height:16px!important;padding:0!important;border:none!important;border-radius:50%!important;box-shadow:none!important;font-size:0!important;line-height:0!important;color:transparent!important;background-color:rgba(0,0,0,.55)!important;background-image:var(--bili-viewed-check)!important;background-repeat:no-repeat!important;background-position:center!important;background-size:10px 10px!important;}
 .btnIsView:hover{background-color:rgba(0,0,0,.8)!important;background-image:var(--bili-viewed-check)!important;color:transparent!important;}
-.btnSetAllViewed,.btnRefresh,.btnUnwatchedOnly,.btnDynLoadMore{display:inline-block;background:var(--Wh0,#fff);font-size:14px;border:1px solid var(--Ga5,#9499a0);border-radius:5px;color:var(--Ga10,#18191c)!important;padding:3px 5px;cursor:pointer;word-break:keep-all;}
-.btnSetAllViewed:hover,.btnRefresh:hover,.btnUnwatchedOnly:hover,.btnUnwatchedOnly.is-on,.btnDynLoadMore:hover{background:var(--Ga10,#18191c);color:var(--Wh0,#fff)!important;}`;
+.btnSetAllViewed,.btnRefresh,.btnUnwatchedOnly,.btnBlockWords,.btnDynLoadMore,.bili-block-panel__actions a{display:inline-block;background:var(--Wh0,#fff);font-size:14px;border:1px solid var(--Ga5,#9499a0);border-radius:5px;color:var(--Ga10,#18191c)!important;padding:3px 5px;cursor:pointer;word-break:keep-all;}
+.btnSetAllViewed:hover,.btnRefresh:hover,.btnUnwatchedOnly:hover,.btnUnwatchedOnly.is-on,.btnBlockWords:hover,.btnBlockWords.is-on,.btnDynLoadMore:hover,.bili-block-panel__actions a:hover{background:var(--Ga10,#18191c);color:var(--Wh0,#fff)!important;}`;
 
 var searchStyle = `
 /*Search results*/
@@ -80,7 +80,15 @@ const spaceStyle = `
 /*Dynamics*/
 .bili-dyn-content__orig__major{position:relative;}
 .bili-dyn-list-tabs{position:relative;}
-.bili-dyn-list-tabs .btnUnwatchedOnly{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;line-height:22px;}
+.bili-dyn-list-tabs .bili-dyn-tools{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;display:flex;gap:6px;}
+.bili-dyn-tools a{line-height:22px;}
+.bili-dyn-blocked{cursor:pointer;padding:8px 16px;border-radius:6px;background:var(--Wh0,#fff);color:var(--Ga5,#9499a0);font-size:13px;}
+.bili-dyn-blocked>*{display:none!important;}
+.bili-dyn-blocked::before{content:"已屏蔽：" attr(data-bili-blocked) " · 点击展开";}
+.bili-block-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:10000;width:320px;padding:16px;border:1px solid var(--Ga5,#9499a0);border-radius:8px;background:var(--Wh0,#fff);color:var(--Ga10,#18191c);font-size:14px;box-shadow:0 4px 16px rgba(0,0,0,.3);}
+.bili-block-panel p{margin:6px 0;color:var(--Ga5,#9499a0);font-size:12px;}
+.bili-block-panel textarea{box-sizing:border-box;width:100%;height:200px;padding:6px;border:1px solid var(--Ga5,#9499a0);border-radius:4px;background:transparent;color:inherit;font-size:14px;resize:vertical;}
+.bili-block-panel__actions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;}
 .bili-unwatched-only .bili-dyn-list__item:has(.btnIsView),.bili-unwatched-only .bili-dyn-read:not(.bili-dyn-read-new){display:none!important;}
 .bili-dyn-read .bili-dyn-time::after{content:" · 已读";}
 .bili-dyn-caught-up{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0;padding:16px;border:1px dashed var(--Ga5,#9499a0);border-radius:6px;background:var(--Wh0,#fff);color:var(--Ga10,#18191c);font-size:14px;}
@@ -288,6 +296,11 @@ $(document).ready(function(){
     if(isDynFeed()){
       $(window).scroll(scheduleDynReadMark);
       GM_registerMenuCommand("清除动态已读记录", clearDynRead);
+      GM_registerMenuCommand("编辑屏蔽词", openBlockPanel);
+      $(document).on("click", ".bili-dyn-blocked", function(){
+        this.classList.remove("bili-dyn-blocked");
+        this.classList.add("bili-dyn-unblocked");
+      });
     }
     if($(".bili-dyn-up-list__item").length == 0){
       // Avatars are not in the DOM yet. Bind again after 2 seconds.
@@ -1484,6 +1497,72 @@ var clearDynRead = function(){
   }
 }
 
+// A post whose author, title or text contains a block word collapses to one line until clicked.
+// Matching is a case-insensitive substring test with no simplified/traditional conversion.
+var DYN_BLOCK_WORDS_KEY = "BiliDynBlockWords";
+var dynBlockWords = GM_getValue(DYN_BLOCK_WORDS_KEY, []);
+
+var parseBlockWords = function(text){
+  var words = [];
+  var seen = new Set();
+  text.split("\n").forEach(function(line){
+    var word = line.trim();
+    if(word && !seen.has(word.toLowerCase())){
+      seen.add(word.toLowerCase());
+      words.push(word);
+    }
+  });
+  return words;
+}
+
+var findBlockWord = function(text, words){
+  var lower = text.toLowerCase();
+  for(var i = 0; i < words.length; i++){
+    if(lower.indexOf(words[i].toLowerCase()) > -1){
+      return words[i];
+    }
+  }
+  return null;
+}
+
+var tagDynBlocked = function(){
+  $(".bili-dyn-list__item").each(function(){
+    var word = null;
+    if(dynBlockWords.length > 0 && !this.classList.contains("bili-dyn-unblocked")){
+      var author = $(this).find(".bili-dyn-item__header .bili-dyn-title__text").text();
+      var content = $(this).find(".bili-dyn-content").text();
+      word = findBlockWord(author + "\n" + content, dynBlockWords);
+    }
+    this.classList.toggle("bili-dyn-blocked", word !== null);
+    if(word === null){
+      this.removeAttribute("data-bili-blocked");
+    }else{
+      this.setAttribute("data-bili-blocked", word);
+    }
+  });
+}
+
+var openBlockPanel = function(){
+  if($(".bili-block-panel").length > 0){
+    return;
+  }
+  var panel = $("<div class='bili-block-panel'><b>屏蔽词</b><p>每行一个，不分大小写。作者、标题或正文含有屏蔽词的动态会折叠成一行，点击可展开。简体和繁体不互通，需要的话两种都写。</p><textarea></textarea><div class='bili-block-panel__actions'><a class='bili-block-cancel'>取消</a><a class='bili-block-save'>保存</a></div></div>");
+  panel.find("textarea").val(dynBlockWords.join("\n"));
+  panel.find(".bili-block-cancel").on("click", function(){
+    panel.remove();
+  });
+  panel.find(".bili-block-save").on("click", function(){
+    dynBlockWords = parseBlockWords(panel.find("textarea").val());
+    GM_setValue(DYN_BLOCK_WORDS_KEY, dynBlockWords);
+    panel.remove();
+    if(setMethod){
+      setMethod();
+    }
+  });
+  $("body").append(panel);
+  panel.find("textarea").trigger("focus");
+}
+
 var resetDynLoad = function(){
   clearTimeout(dynListWaitTimer);
   dynListWaitTimer = null;
@@ -1537,13 +1616,17 @@ var loadDynPage = function(){
   renderDynCaughtUp(true);
 }
 
-// Hidden items have an offsetHeight of 0.
+// Hidden items have an offsetHeight of 0. Blocked items stay one line high, so they are counted apart.
 var dynPageNote = function(from){
   var added = $(".bili-dyn-list__item").slice(from);
+  var blocked = added.filter(".bili-dyn-blocked").length;
   var shown = added.filter(function(){
-    return this.offsetHeight > 0;
+    return this.offsetHeight > 0 && !this.classList.contains("bili-dyn-blocked");
   }).length;
-  return shown === 0 ? "刚加载的 " + added.length + " 条都已读" : "";
+  if(shown > 0){
+    return "";
+  }
+  return "刚加载的 " + added.length + " 条都已读" + (blocked > 0 ? "或已屏蔽" : "");
 }
 
 var renderDynCaughtUp = function(visible){
@@ -1588,7 +1671,7 @@ var observeDynList = function(){
   }
   dynObservedList = items;
   dynListObserver = new MutationObserver(function(){
-    if(!dynUnwatchedOnly || !isDynFeed()){
+    if(!isDynFeed() || (!dynUnwatchedOnly && dynBlockWords.length === 0)){
       return;
     }
     clearTimeout(dynObserveTimer);
@@ -1603,18 +1686,31 @@ var observeDynList = function(){
 
 var syncDynVideoUnwatched = function(){
   var tabs = $(".bili-dyn-list-tabs").first();
+  var tools = $(".bili-dyn-tools");
   var btn = $(".btnUnwatchedOnly");
   if(isDynFeed()){
     tagDynRead();
+    tagDynBlocked();
   }
   if(!isDynFeed() || tabs.length === 0){
-    btn.remove();
+    tools.remove();
     $(".bili-dyn-list").removeClass("bili-unwatched-only");
     renderDynCaughtUp(false);
     resetDynLoad();
     observeDynList();
     return;
   }
+  if(tools.length === 0){
+    tools = $("<span class='bili-dyn-tools'><a class='btnBlockWords' title='编辑屏蔽词。含有屏蔽词的动态会折叠成一行。'>屏蔽词</a></span>");
+    tools.find(".btnBlockWords").on("click", function(e){
+      e.preventDefault();
+      e.stopPropagation();
+      openBlockPanel();
+      return false;
+    });
+    tabs.append(tools);
+  }
+  tools.find(".btnBlockWords").toggleClass("is-on", dynBlockWords.length > 0);
   if(btn.length === 0){
     btn = $("<a class='btnUnwatchedOnly'></a>");
     btn.on("click", function(e){
@@ -1628,7 +1724,7 @@ var syncDynVideoUnwatched = function(){
       }
       return false;
     });
-    tabs.append(btn);
+    tools.append(btn);
   }
   btn.toggleClass("is-on", dynUnwatchedOnly);
   if(dynUnwatchedOnly){
