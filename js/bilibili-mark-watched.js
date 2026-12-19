@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bilibili Mark Watched
 // @namespace    BiliSearchViewed
-// @version      2026.12.19.1
+// @version      2026.12.19.2
 // @description  Manually mark watched videos on Bilibili so watched and unwatched ones are easy to tell apart. Covers home, video, history, watch later, user space, and search. Other pages are left alone. On a video page, the current part is marked watched after 80% of it has played. On the dynamics feed, any post scrolled past is marked read, and a button hides watched and read posts. Once the unread ones run out, a bar at the end of the list loads one older page per click. A block word list collapses feed posts whose author, title or text contains one of the words.
 // @note         Forked from https://greasyfork.org/en/scripts/374894.
 // @author       Jasonnor, Truazusa
@@ -82,6 +82,7 @@ const spaceStyle = `
 .bili-dyn-list-tabs{position:relative;}
 .bili-dyn-list-tabs .bili-dyn-tools{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;display:flex;gap:6px;}
 .bili-dyn-tools a{line-height:22px;}
+.bili-dyn-sidebar__btn.is-on{background:var(--brand_blue,#00aeec)!important;color:#fff!important;}
 .bili-dyn-blocked{cursor:pointer;padding:8px 16px;border-radius:6px;background:var(--Wh0,#fff);color:var(--Ga5,#9499a0);font-size:13px;}
 .bili-dyn-blocked>*{display:none!important;}
 .bili-dyn-blocked::before{content:"已屏蔽：" attr(data-bili-blocked) " · 点击展开";}
@@ -1687,45 +1688,54 @@ var observeDynList = function(){
 var syncDynVideoUnwatched = function(){
   var tabs = $(".bili-dyn-list-tabs").first();
   var tools = $(".bili-dyn-tools");
-  var btn = $(".btnUnwatchedOnly");
   if(isDynFeed()){
     tagDynRead();
     tagDynBlocked();
   }
   if(!isDynFeed() || tabs.length === 0){
     tools.remove();
+    $(".bili-side-block,.bili-side-unwatched").remove();
     $(".bili-dyn-list").removeClass("bili-unwatched-only");
     renderDynCaughtUp(false);
     resetDynLoad();
     observeDynList();
     return;
   }
+  var onBlockClick = function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    openBlockPanel();
+    return false;
+  };
+  var onUnwatchedClick = function(e){
+    e.preventDefault();
+    e.stopPropagation();
+    dynUnwatchedOnly = !dynUnwatchedOnly;
+    resetDynLoad();
+    GM_setValue(DYN_UNWATCHED_KEY, dynUnwatchedOnly);
+    if(setMethod){
+      setMethod();
+    }
+    return false;
+  };
   if(tools.length === 0){
-    tools = $("<span class='bili-dyn-tools'><a class='btnBlockWords' title='编辑屏蔽词。含有屏蔽词的动态会折叠成一行。'>屏蔽词</a></span>");
-    tools.find(".btnBlockWords").on("click", function(e){
-      e.preventDefault();
-      e.stopPropagation();
-      openBlockPanel();
-      return false;
-    });
+    tools = $("<span class='bili-dyn-tools'><a class='btnBlockWords'>屏蔽词</a><a class='btnUnwatchedOnly'></a></span>");
+    tools.find(".btnBlockWords").on("click", onBlockClick);
+    tools.find(".btnUnwatchedOnly").on("click", onUnwatchedClick);
     tabs.append(tools);
   }
-  tools.find(".btnBlockWords").toggleClass("is-on", dynBlockWords.length > 0);
-  if(btn.length === 0){
-    btn = $("<a class='btnUnwatchedOnly'></a>");
-    btn.on("click", function(e){
-      e.preventDefault();
-      e.stopPropagation();
-      dynUnwatchedOnly = !dynUnwatchedOnly;
-      resetDynLoad();
-      GM_setValue(DYN_UNWATCHED_KEY, dynUnwatchedOnly);
-      if(setMethod){
-        setMethod();
-      }
-      return false;
-    });
-    tools.append(btn);
+  // The tab bar scrolls away with the list, so the same two buttons also go in Bilibili's fixed sidebar.
+  // The sidebar is rendered by Vue and may be replaced, so the buttons are added again when missing.
+  var sidebar = $(".bili-dyn-sidebar").first();
+  if(sidebar.length > 0 && sidebar.find(".bili-side-block").length === 0){
+    var sideBlock = $("<div class='bili-dyn-sidebar__btn bili-side-block'>屏蔽词</div>").on("click", onBlockClick);
+    var sideUnwatched = $("<div class='bili-dyn-sidebar__btn bili-side-unwatched'></div>").on("click", onUnwatchedClick);
+    sidebar.prepend(sideBlock, sideUnwatched);
   }
+  $(".btnBlockWords,.bili-side-block")
+    .toggleClass("is-on", dynBlockWords.length > 0)
+    .attr("title", "编辑屏蔽词。含有屏蔽词的动态会折叠成一行。");
+  var btn = $(".btnUnwatchedOnly,.bili-side-unwatched");
   btn.toggleClass("is-on", dynUnwatchedOnly);
   if(dynUnwatchedOnly){
     btn.text("显示全部");
