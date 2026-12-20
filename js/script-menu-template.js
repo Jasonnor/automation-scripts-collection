@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Script Name
 // @namespace    http://tampermonkey.net/
-// @version      2026.12.20.1
+// @version      2026.12.20.2
 // @description  What the script does
 // @author       Jasonnor
 // @match        https://example.com/*
@@ -16,13 +16,7 @@
   const { createMenu } = UserscriptKit;
 
   const menu = createMenu();
-  const label = document.createElement('label');
-  label.setAttribute('for', 'script-input');
-  label.innerText = 'Input';
-  const input = document.createElement('input');
-  input.id = 'script-input';
-  input.type = 'text';
-  menu.form.append(label, input);
+  const input = menu.addInput('Input');
   menu.addButton('Run', () => {
     const value = input.value;
     // Put your code here

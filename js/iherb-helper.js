@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         iHerb Helper
 // @namespace    http://tampermonkey.net/
-// @version      1.1.0
+// @version      2026.12.20.1
 // @description  try to take over the world!
 // @author       Jasonnor
 // @match        *://*.iherb.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=iherb.com
+// @require      https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/userscript-kit.js
 // @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/iherb-helper.js
 // @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/iherb-helper.js
 // @grant        none
@@ -14,104 +15,17 @@
 (function () {
   'use strict';
 
-  const scriptBody = document.createElement('div');
-  scriptBody.id = 'ih-helper';
-  document.body.append(scriptBody);
+  const { createMenu } = UserscriptKit;
+  const COPY_LABEL = 'Copy Markdown';
 
-  // Toggle button (the “🐳” bubble)
-  const scriptDisplay = document.createElement('div');
-  scriptDisplay.id = 'ih-display';
-  scriptDisplay.innerText = '🐳';
-  scriptDisplay.onclick = () => scriptBody.classList.toggle('active');
-  scriptBody.append(scriptDisplay);
-
-  // Hidden form panel
-  const scriptForm = document.createElement('div');
-  scriptForm.id = 'ih-form';
-  scriptBody.append(scriptForm);
-
-  // Action button
-  const scriptButton = document.createElement('button');
-  scriptButton.id = 'ih-btn';
-  scriptButton.innerText = 'Copy Markdown';
-  scriptButton.onclick = () => {
-    scriptButton.disabled = true;
-    scriptButton.innerText = 'Running…';
+  const button = createMenu().addButton(COPY_LABEL, () => {
+    button.disabled = true;
+    button.textContent = 'Running…';
     runScript().finally(() => {
-      scriptButton.disabled = false;
-      scriptButton.innerText = 'Copy Markdown';
+      button.disabled = false;
+      button.textContent = COPY_LABEL;
     });
-  };
-  scriptForm.append(scriptButton);
-
-  // Injected CSS
-  const css = `
-    /* Container */
-    #ih-helper {
-      position: fixed;
-      top: 12px;
-      right: 12px;
-      z-index: 999999;
-      font-family: "Segoe UI", sans-serif;
-    }
-
-    /* Bubble trigger */
-    #ih-display {
-      width: 40px;
-      height: 40px;
-      background: #007acc;
-      color: #fff;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-      transition: background 0.2s;
-    }
-    #ih-display:hover {
-      background: #005fa3;
-    }
-
-    /* Hidden panel */
-    #ih-form {
-      display: none;
-      margin-top: 8px;
-      padding: 12px;
-      background: #fff;
-      border-radius: 6px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
-      min-width: 160px;
-    }
-
-    /* Show when active */
-    #ih-helper.active #ih-form {
-      display: block;
-    }
-
-    /* Button inside panel */
-    #ih-btn {
-      width: 100%;
-      padding: 8px;
-      font-size: 0.9em;
-      background: #28a745;
-      color: #fff;
-      border: none;
-      border-radius: 4px;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    #ih-btn:disabled {
-      background: #94d3a2;
-      cursor: not-allowed;
-    }
-    #ih-btn:hover:not(:disabled) {
-      background: #218838;
-    }
-  `;
-  const style = document.createElement('style');
-  style.textContent = css;
-  document.head.append(style);
+  });
 
   async function getUSDToTWDRate() {
     try {

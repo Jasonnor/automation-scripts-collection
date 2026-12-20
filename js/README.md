@@ -12,6 +12,8 @@ Conventions for the userscripts in this folder. They run in Tampermonkey or Viol
 
 A helper moves into the kit when a second script needs it, not before. Scripts in another, private repo load the kit too, so a change that breaks a caller updates every caller in the same change. The manager fetches the kit again when a script's `@version` rises, and otherwise on its own schedule (Tampermonkey's Externals update interval, weekly by default), so a kit change reaches a script by its next version bump at the latest.
 
+The menu is one 🐳 button at the bottom left of the page, shared by every kit script running there. Each `createMenu()` call adds the script's own section, headed with its `@name`, which `addButton` and `addInput` fill; `addInput` returns the input, so a script needs no page-wide ids. The menu lives in a Shadow DOM, so page CSS does not restyle it and its CSS and ids do not reach the page, and clicks inside it do not reach the page's own click listeners. It sits at the bottom left because other floating buttons here, such as the foodpanda and iHerb cart combo finders', sit at the bottom right.
+
 `script-menu-template.js` is the starting point for a new script.
 
 ## Header
