@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         iHerb Helper
 // @namespace    http://tampermonkey.net/
-// @version      2026.12.20.1
+// @version      2026.12.20.2
 // @description  try to take over the world!
 // @author       Jasonnor
 // @match        *://*.iherb.com/*
@@ -21,21 +21,23 @@
   const button = createMenu().addButton(COPY_LABEL, () => {
     button.disabled = true;
     button.textContent = 'Running…';
-    runScript().finally(() => {
-      button.disabled = false;
-      button.textContent = COPY_LABEL;
-    });
+    runScript()
+      .catch((error) => {
+        alert(`Copy Markdown failed: ${error.message}`);
+        throw error;
+      })
+      .finally(() => {
+        button.disabled = false;
+        button.textContent = COPY_LABEL;
+      });
   });
 
   async function getUSDToTWDRate() {
-    try {
-      const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
-      const data = await response.json();
-      return data.rates.TWD;
-    } catch (error) {
-      console.error('Error fetching exchange rate:', error);
-      return 30; // Fallback exchange rate if API fails
-    }
+    const response = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+    if (!response.ok) throw new Error(`exchange rate request returned HTTP ${response.status}`);
+    const rate = (await response.json()).rates?.TWD;
+    if (!rate) throw new Error('exchange rate response has no TWD rate');
+    return rate;
   }
 
   async function runScript() {
