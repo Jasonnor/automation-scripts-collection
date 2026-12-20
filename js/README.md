@@ -25,7 +25,7 @@ A helper moves into the kit when a second script needs it, not before. Scripts i
 
 * **Single-page sites:** the manager runs a script only on a full page load, not when a single-page site changes its URL, so a script for such a site watches for URL changes itself, as `uber-eats-unit-price-sorter.js` does.
 * **Tests:** logic worth a test is exported behind `if (typeof module !== 'undefined' && module.exports)` and tested with `node:test`. Run every test with `node --test js/*.test.js .githooks/*.test.js`.
-* **Header check:** `.githooks/check-userscripts.js` runs at commit time and warns when a changed script keeps its `@version`, uses another version format, has wrong update URLs, or uses the kit without its `@require` line. Turn the hook on once per clone with `git config core.hooksPath .githooks`.
+* **Header check:** `.githooks/check-userscripts.js` runs at commit time and warns when a changed script keeps its `@version`, uses another version format, has wrong update URLs, or uses the kit without its `@require` line. It warns rather than refuses because its precision is unknown: run over this repo's history on 2026-12-20, it flagged 21 of 48 changes to existing scripts for an unraised version, and some no-bump changes are deliberate, such as header lines added to scripts that were about to be pasted again anyway. Turn the hook on once per clone with `git config core.hooksPath .githooks`.
 
 ## Decision: How Scripts Share Code
 
