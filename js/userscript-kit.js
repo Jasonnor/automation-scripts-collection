@@ -86,6 +86,18 @@ const UserscriptKit = (() => {
     section button:hover:not(:disabled) { background: #ebebeb; }
     section button:disabled { opacity: 0.6; cursor: default; }
     button:focus-visible, input:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+    @media (prefers-color-scheme: dark) {
+      :host { color: #e8e8e8; }
+      #toggle { background: #2b2b2b; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5); }
+      #sections { border-color: rgba(255, 255, 255, 0.1); background: #202020; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5); }
+      section + section { border-top-color: #383838; }
+      h2 { color: #aaa; }
+      label { color: #ccc; }
+      input { border-color: #484848; background: #2b2b2b; color: #e8e8e8; }
+      section button { border-color: #444; background: #2e2e2e; color: #e8e8e8; }
+      section button:hover:not(:disabled) { background: #3a3a3a; }
+      button:focus-visible, input:focus-visible { outline-color: #8ab4f8; }
+    }
   `;
 
   // Each script caches its own copy of the kit, so copies of different versions can share a page. They find one
