@@ -1,0 +1,7 @@
+#!/bin/sh
+# Warns about userscript header problems; see js/README.md, "Header". It never blocks the commit.
+command -v node >/dev/null 2>&1 || { echo "note: userscript header check skipped: node not found" >&2; exit 0; }
+files=$(git -c core.quotepath=off diff --cached --name-only --diff-filter=AM -- 'js/*.js')
+[ -z "$files" ] && exit 0
+node .githooks/check-userscripts.js --url-base https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/ $files
+exit 0
