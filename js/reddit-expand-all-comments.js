@@ -6,6 +6,8 @@
 // @description  Adds a bottom-right button that expands collapsed comments and loads more replies/comments on Reddit threads.
 // @match        https://www.reddit.com/*/comments/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=reddit.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/reddit-expand-all-comments.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/reddit-expand-all-comments.js
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==

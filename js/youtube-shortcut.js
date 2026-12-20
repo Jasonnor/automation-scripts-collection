@@ -6,6 +6,8 @@
 // @author       Jasonnor
 // @match        https://www.youtube.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=www.youtube.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/youtube-shortcut.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/youtube-shortcut.js
 // @grant        none
 // ==/UserScript==
 

@@ -5,6 +5,8 @@
 // @description  Sort item in market by price per HP
 // @author       Jasonnor
 // @match        https://ourfloatingcastle.com/market
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/our-floating-castle-items-sorter.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/our-floating-castle-items-sorter.js
 // @grant        none
 // ==/UserScript==
 

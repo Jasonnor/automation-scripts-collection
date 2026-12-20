@@ -6,6 +6,8 @@
 // @author       Jasonnor
 // @match        https://www.ubereats.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=ubereats.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/uber-eats-unit-price-sorter.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/uber-eats-unit-price-sorter.js
 // @grant        none
 // @run-at       document-idle
 // @noframes

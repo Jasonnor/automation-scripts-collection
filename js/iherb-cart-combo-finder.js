@@ -6,6 +6,8 @@
 // @description  Find My List combinations with the highest totals that stay under a target amount on the iHerb cart page, with exclude UI and optional add-to-cart.
 // @match        https://checkout8.iherb.com/cart*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=iherb.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/iherb-cart-combo-finder.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/iherb-cart-combo-finder.js
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==

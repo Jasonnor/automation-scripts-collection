@@ -7,6 +7,8 @@
 // @match        *://store.line.me/stickershop/product/*
 // @match        *://yabeline.tw/Stickers_Data.php?Number=*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=store.line.me
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/line-sticker-gif-downloader.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/line-sticker-gif-downloader.js
 // @grant        GM_xmlhttpRequest
 // @connect      stickershop.line-scdn.net
 // @connect      sdl-stickershop.line.naver.jp

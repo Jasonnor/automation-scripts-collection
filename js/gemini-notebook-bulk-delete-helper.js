@@ -6,6 +6,8 @@
 // @description  Adds a floating button that deletes every note in the current Gemini Notebook view (by clicking the UI just as a human would). USE WITH CARE!
 // @match        https://notebook.google.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=notebook.google.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/gemini-notebook-bulk-delete-helper.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/gemini-notebook-bulk-delete-helper.js
 // @grant        none
 // ==/UserScript==
 

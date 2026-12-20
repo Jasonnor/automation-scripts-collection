@@ -7,6 +7,8 @@
 // @match        https://www.pttweb.cc/*
 // @exclude      https://www.pttweb.cc/bbs/*/search/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=pttweb.cc
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/pttweb-auto-visited.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/pttweb-auto-visited.js
 // @grant        GM_openInTab
 // @run-at       document-idle
 // ==/UserScript==

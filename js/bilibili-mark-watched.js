@@ -11,6 +11,8 @@
 // @match        https://www.bilibili.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=bilibili.com
 // @require      https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/bilibili-mark-watched.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/bilibili-mark-watched.js
 // @grant        unsafeWindow
 // @grant        GM_setValue
 // @grant        GM_getValue

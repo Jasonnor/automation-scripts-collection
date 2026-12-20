@@ -5,6 +5,8 @@
 // @description  Sort equipment in items by attack + defense
 // @author       Jasonnor
 // @match        https://ourfloatingcastle.com/items
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/our-floating-castle-equipment-sorter.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/our-floating-castle-equipment-sorter.js
 // @grant        none
 // ==/UserScript==
 

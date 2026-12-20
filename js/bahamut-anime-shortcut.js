@@ -6,6 +6,8 @@
 // @author       Jasonnor
 // @match        https://ani.gamer.com.tw/animeVideo*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=gamer.com.tw
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/bahamut-anime-shortcut.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/bahamut-anime-shortcut.js
 // @grant        none
 // ==/UserScript==
 

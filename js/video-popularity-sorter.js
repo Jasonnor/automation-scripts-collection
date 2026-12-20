@@ -10,6 +10,8 @@
 // @match        *://space.bilibili.com/*/upload/video*
 // @match        *://space.bilibili.com/*/video*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=youtube.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/video-popularity-sorter.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/video-popularity-sorter.js
 // @grant        none
 // ==/UserScript==
 

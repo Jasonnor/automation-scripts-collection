@@ -6,6 +6,8 @@
 // @author       Jasonnor
 // @match        *://*.iherb.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=iherb.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/iherb-helper.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/iherb-helper.js
 // @grant        none
 // ==/UserScript==
 

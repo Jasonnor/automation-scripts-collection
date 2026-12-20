@@ -7,6 +7,8 @@
 // @match        https://space.bilibili.com/*
 // @match        https://search.bilibili.com/*
 // @icon         https://www.google.com/s2/favicons?sz=64&domain=bilibili.com
+// @downloadURL  https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/bilibili-video-filter.js
+// @updateURL    https://raw.githubusercontent.com/Jasonnor/automation-scripts-collection/master/js/bilibili-video-filter.js
 // @grant        none
 // ==/UserScript==
 
